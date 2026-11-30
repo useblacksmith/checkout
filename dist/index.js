@@ -4861,7 +4861,15 @@ function cleanup() {
             // For shallow checkouts the checkout step never populates the workspace
             // from mirror refs, so the mirror sync is deferred here to keep the
             // checkout step fast.
-            if (stateHelper.BlacksmithCacheMirrorSyncDeferred && mirrorPath) {
+            // A commit the host denied at mount time discards whatever the sync
+            // fetches, so the sync is skipped.
+            const commitEarlyDenyReason = stateHelper.BlacksmithCacheCommitEarlyDenyReason;
+            if (stateHelper.BlacksmithCacheMirrorSyncDeferred &&
+                mirrorPath &&
+                commitEarlyDenyReason) {
+                core.info(`[git-mirror] Skipping mirror sync: commit denied for this job (${commitEarlyDenyReason})`);
+            }
+            else if (stateHelper.BlacksmithCacheMirrorSyncDeferred && mirrorPath) {
                 const repoUrl = stateHelper.BlacksmithCacheRepoUrl;
                 // Re-read auth token from input (don't store sensitive data in state)
                 const authToken = core.getInput('token', { required: false });
@@ -4882,7 +4890,6 @@ function cleanup() {
             try {
                 let shouldCommit = true;
                 let skipReason = '';
-                const commitEarlyDenyReason = stateHelper.BlacksmithCacheCommitEarlyDenyReason;
                 if (commitEarlyDenyReason) {
                     // The host already told us at mount time that this job's writes are
                     // discarded, so there is nothing to persist and no need to inspect
